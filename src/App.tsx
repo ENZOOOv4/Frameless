@@ -29,6 +29,7 @@ import { CreateStudio } from './components/CreateStudio';
 import { SettingsView } from './components/SettingsView';
 import { ToastStack } from './components/Toast';
 import { AsciiFlowerBackdrop } from './components/AsciiFlowers';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -69,18 +70,10 @@ export default function App() {
 
   useEffect(() => {
     const apply = () => {
-      const prefersDark =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const shouldBeDark =
-        settings.theme === 'dark' || (settings.theme === 'system' ? true : prefersDark && false);
+      const shouldBeDark = settings.theme !== 'light';
       document.documentElement.classList.toggle('dark', shouldBeDark);
     };
     apply();
-    if (settings.theme !== 'system') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
   }, [settings.theme]);
 
   const handleUpdateSettings = (next: AppSettings) => {
@@ -222,6 +215,7 @@ export default function App() {
   }
 
   return (
+    <ErrorBoundary>
     <div className="min-h-screen flex flex-col bg-[#08080b] text-zinc-100">
       {/* Top Bar — Clean 3-Zone Contract with opaque glass buttons */}
       <header className="sticky top-0 z-40 h-14 px-4 sm:px-6 flex items-center justify-between gap-8 border-b border-white/10 bg-[#08080b]/85 backdrop-blur-xl">
@@ -374,5 +368,6 @@ export default function App() {
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
+    </ErrorBoundary>
   );
 }

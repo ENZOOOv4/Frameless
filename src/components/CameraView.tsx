@@ -63,7 +63,9 @@ export function CameraView({
   onNotify,
 }: CameraViewProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const viewfinderRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef(true);
   const pinchDistanceRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -105,22 +107,29 @@ export function CameraView({
     async (targetFacing: CameraFacing, targetDeviceId?: string) => {
       stopCameraStream(streamRef.current);
       streamRef.current = null;
+      if (!mountedRef.current) return;
       setStreamReady(false);
       setCameraError(null);
 
       try {
         const stream = await startCameraStream(targetFacing, resolution, targetDeviceId);
+        if (!mountedRef.current) {
+          stopCameraStream(stream);
+          return;
+        }
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
+        if (!mountedRef.current) return;
         setStreamReady(true);
         setIsFallbackScene(false);
         setTorchSupported(checkTorchSupport(stream));
         const detected = await listVideoDevices();
-        setDevices(detected);
+        if (mountedRef.current) setDevices(detected);
       } catch (err) {
+        if (!mountedRef.current) return;
         const message =
           err instanceof Error
             ? err.message
@@ -135,9 +144,12 @@ export function CameraView({
   );
 
   useEffect(() => {
+    mountedRef.current = true;
     initCamera(facing, activeDeviceId);
     return () => {
+      mountedRef.current = false;
       stopCameraStream(streamRef.current);
+      streamRef.current = null;
     };
   }, [facing, activeDeviceId, initCamera]);
 
@@ -352,11 +364,17 @@ export function CameraView({
     pinchDistanceRef.current = null;
   };
 
-  const handleWheelZoom = (e: React.WheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    setZoom((z) => Math.max(0.5, Math.min(3, Number((z - e.deltaY * 0.002).toFixed(2)))));
-  };
+  useEffect(() => {
+    const el = viewfinderRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom((z) => Math.max(0.5, Math.min(3, Number((z - e.deltaY * 0.002).toFixed(2)))));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [stage]);
 
   const previewAspectClass =
     aspectRatio === '16:9'
@@ -572,10 +590,10 @@ export function CameraView({
 
         {/* Center Live Viewfinder */}
         <div
+          ref={viewfinderRef}
           className={`relative w-full ${previewAspectClass} my-3 rounded-3xl overflow-hidden bg-zinc-900 border border-zinc-800 shadow-2xl select-none`}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          onWheel={handleWheelZoom}
         >
           {/* Live Video Element */}
           <video

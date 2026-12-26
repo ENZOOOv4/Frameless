@@ -8,10 +8,12 @@ import {
 } from '../types/photo';
 import { ASPECT_RATIOS, COLOR_PRESETS } from '../data/presets';
 
+const MAX_IMAGE_CACHE = 24;
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
 let cachedGrainCanvas: HTMLCanvasElement | null = null;
 
-function getGrainPatternCanvas(): HTMLCanvasElement {
+function getGrainPatternCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
   if (cachedGrainCanvas) return cachedGrainCanvas;
   const c = document.createElement('canvas');
   c.width = 160;
@@ -39,11 +41,21 @@ function getGrainPatternCanvas(): HTMLCanvasElement {
 export function loadImageElement(src: string): Promise<HTMLImageElement> {
   if (!src) return Promise.reject(new Error('Missing image source'));
   if (imageCache.has(src)) {
-    return imageCache.get(src)!;
+    const hit = imageCache.get(src)!;
+    // Refresh recency
+    imageCache.delete(src);
+    imageCache.set(src, hit);
+    return hit;
+  }
+  if (imageCache.size >= MAX_IMAGE_CACHE) {
+    const oldestKey = imageCache.keys().next().value;
+    if (oldestKey) imageCache.delete(oldestKey);
   }
   const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (/^https?:\/\//i.test(src)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.decoding = 'async';
     img.onload = () => resolve(img);
     img.onerror = () => {
@@ -60,31 +72,36 @@ export function getCanvasDimensions(
   aspectRatio: AspectRatioId,
   baseSize: number
 ): { width: number; height: number } {
+  const safeBase = Number.isFinite(baseSize) && baseSize > 0 ? baseSize : 1080;
   const entry = ASPECT_RATIOS.find((a) => a.id === aspectRatio) ?? ASPECT_RATIOS[0];
-  const ratio = entry.ratio;
+  const ratio = entry.ratio || 0.75;
   if (ratio >= 1) {
-    return { width: Math.round(baseSize), height: Math.round(baseSize / ratio) };
+    return { width: Math.max(1, Math.round(safeBase)), height: Math.max(1, Math.round(safeBase / ratio)) };
   }
-  return { width: Math.round(baseSize * ratio), height: Math.round(baseSize) };
+  return { width: Math.max(1, Math.round(safeBase * ratio)), height: Math.max(1, Math.round(safeBase)) };
+}
+
+function num(v: unknown, fallback = 0): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
 
 export function getEffectiveAdjustments(adj: EditAdjustments) {
   const presetDef = COLOR_PRESETS.find((p) => p.id === adj.preset);
   const preset = presetDef?.adjustments ?? {};
-  const intensity = Math.max(0, Math.min(1, (adj.presetIntensity ?? 100) / 100));
+  const intensity = Math.max(0, Math.min(1, num(adj.presetIntensity, 100) / 100));
 
   return {
-    exposure: Math.max(-100, Math.min(100, (adj.exposure ?? 0) + (preset.exposure ?? 0) * intensity)),
-    brightness: Math.max(-100, Math.min(100, (adj.brightness ?? 0) + (preset.brightness ?? 0) * intensity)),
-    contrast: Math.max(-100, Math.min(100, (adj.contrast ?? 0) + (preset.contrast ?? 0) * intensity)),
-    highlights: Math.max(-100, Math.min(100, (adj.highlights ?? 0) + (preset.highlights ?? 0) * intensity)),
-    shadows: Math.max(-100, Math.min(100, (adj.shadows ?? 0) + (preset.shadows ?? 0) * intensity)),
-    saturation: Math.max(-100, Math.min(100, (adj.saturation ?? 0) + (preset.saturation ?? 0) * intensity)),
-    temperature: Math.max(-100, Math.min(100, (adj.temperature ?? 0) + (preset.temperature ?? 0) * intensity)),
-    tint: Math.max(-100, Math.min(100, (adj.tint ?? 0) + (preset.tint ?? 0) * intensity)),
-    sharpness: Math.max(0, Math.min(100, (adj.sharpness ?? 0) + (preset.sharpness ?? 0) * intensity)),
-    blur: Math.max(0, Math.min(20, adj.blur ?? 0)),
-    grain: Math.max(0, Math.min(100, (adj.grain ?? 0) + (preset.grain ?? 0) * intensity)),
+    exposure: Math.max(-100, Math.min(100, num(adj.exposure) + num(preset.exposure) * intensity)),
+    brightness: Math.max(-100, Math.min(100, num(adj.brightness) + num(preset.brightness) * intensity)),
+    contrast: Math.max(-100, Math.min(100, num(adj.contrast) + num(preset.contrast) * intensity)),
+    highlights: Math.max(-100, Math.min(100, num(adj.highlights) + num(preset.highlights) * intensity)),
+    shadows: Math.max(-100, Math.min(100, num(adj.shadows) + num(preset.shadows) * intensity)),
+    saturation: Math.max(-100, Math.min(100, num(adj.saturation) + num(preset.saturation) * intensity)),
+    temperature: Math.max(-100, Math.min(100, num(adj.temperature) + num(preset.temperature) * intensity)),
+    tint: Math.max(-100, Math.min(100, num(adj.tint) + num(preset.tint) * intensity)),
+    sharpness: Math.max(0, Math.min(100, num(adj.sharpness) + num(preset.sharpness) * intensity)),
+    blur: Math.max(0, Math.min(20, num(adj.blur))),
+    grain: Math.max(0, Math.min(100, num(adj.grain) + num(preset.grain) * intensity)),
     intensity,
     grading: presetDef?.grading ?? {},
   };
@@ -265,15 +282,18 @@ function applyColorGradingOverlays(
   // Analog film grain (scaled gently for performance & realism)
   const grainAmount = Math.min(0.32, (adj.grain / 100) * 0.24);
   if (grainAmount > 0.015) {
-    ctx.save();
-    ctx.globalAlpha = grainAmount;
-    ctx.globalCompositeOperation = 'overlay';
-    const pattern = ctx.createPattern(getGrainPatternCanvas(), 'repeat');
-    if (pattern) {
-      ctx.fillStyle = pattern;
-      ctx.fillRect(0, 0, w, h);
+    const grainCanvas = getGrainPatternCanvas();
+    if (grainCanvas) {
+      ctx.save();
+      ctx.globalAlpha = grainAmount;
+      ctx.globalCompositeOperation = 'overlay';
+      const pattern = ctx.createPattern(grainCanvas, 'repeat');
+      if (pattern) {
+        ctx.fillStyle = pattern;
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.restore();
     }
-    ctx.restore();
   }
 }
 

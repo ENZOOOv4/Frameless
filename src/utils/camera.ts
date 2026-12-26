@@ -17,9 +17,18 @@ export async function listVideoDevices(): Promise<CameraDeviceInfo[]> {
       .map((d, idx) => {
         const lower = (d.label || '').toLowerCase();
         let facing: CameraFacing | 'unknown' = 'unknown';
-        if (lower.includes('front') || lower.includes('user') || lower.includes('selfie') || lower.includes('facetime')) {
+        if (
+          lower.includes('front') ||
+          lower.includes('user') ||
+          lower.includes('selfie') ||
+          lower.includes('facetime')
+        ) {
           facing = 'user';
-        } else if (lower.includes('back') || lower.includes('rear') || lower.includes('environment')) {
+        } else if (
+          lower.includes('back') ||
+          lower.includes('rear') ||
+          lower.includes('environment')
+        ) {
           facing = 'environment';
         }
         return {
@@ -53,14 +62,29 @@ export async function startCameraStream(
   }
 
   const res = getResolutionConstraints(resolution);
-  const videoConstraints: MediaTrackConstraints = deviceId
-    ? { deviceId: { exact: deviceId }, ...res }
-    : { facingMode: { ideal: facing }, ...res };
 
-  return navigator.mediaDevices.getUserMedia({
-    video: videoConstraints,
-    audio: false,
-  });
+  if (deviceId) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: { deviceId: { exact: deviceId }, ...res },
+        audio: false,
+      });
+    } catch {
+      // Fallback to facingMode when exact deviceId is unavailable/overconstrained
+    }
+  }
+
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, ...res },
+      audio: false,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'OverconstrainedError') {
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    throw err;
+  }
 }
 
 export function stopCameraStream(stream: MediaStream | null): void {
@@ -79,16 +103,20 @@ export function captureVideoFrame(
   mirror: boolean,
   zoom: number
 ): string {
-  const vw = video.videoWidth || 1080;
-  const vh = video.videoHeight || 1440;
+  if (!video || video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
+    return '';
+  }
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
   const canvas = document.createElement('canvas');
   canvas.width = vw;
   canvas.height = vh;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  const cropW = vw / Math.max(1, zoom);
-  const cropH = vh / Math.max(1, zoom);
+  const safeZoom = Math.max(1, Number.isFinite(zoom) ? zoom : 1);
+  const cropW = vw / safeZoom;
+  const cropH = vh / safeZoom;
   const sx = (vw - cropW) / 2;
   const sy = (vh - cropH) / 2;
 
@@ -99,15 +127,24 @@ export function captureVideoFrame(
   }
   ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, vw, vh);
   ctx.restore();
-  return canvas.toDataURL('image/jpeg', 0.92);
+
+  try {
+    return canvas.toDataURL('image/jpeg', 0.92);
+  } catch {
+    return '';
+  }
 }
 
 export function checkTorchSupport(stream: MediaStream | null): boolean {
   if (!stream) return false;
   const track = stream.getVideoTracks()[0];
   if (!track || typeof track.getCapabilities !== 'function') return false;
-  const caps = track.getCapabilities() as MediaTrackCapabilities & { torch?: boolean };
-  return Boolean(caps.torch);
+  try {
+    const caps = track.getCapabilities() as MediaTrackCapabilities & { torch?: boolean };
+    return Boolean(caps.torch);
+  } catch {
+    return false;
+  }
 }
 
 export async function setTorchEnabled(

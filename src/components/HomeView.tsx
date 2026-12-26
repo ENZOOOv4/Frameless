@@ -30,8 +30,21 @@ function PresetShowcaseTile({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     if (!canvasRef.current) return;
-    renderPresetPreviewToCanvas(canvasRef.current, src, presetId, 200).catch(() => {});
+    const offscreen = document.createElement('canvas');
+    renderPresetPreviewToCanvas(offscreen, src, presetId, 200)
+      .then(() => {
+        if (cancelled || !canvasRef.current) return;
+        const target = canvasRef.current;
+        target.width = offscreen.width;
+        target.height = offscreen.height;
+        target.getContext('2d')?.drawImage(offscreen, 0, 0);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [src, presetId]);
 
   return (

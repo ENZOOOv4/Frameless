@@ -20,12 +20,20 @@ export function RenderedComposite({
 
   useEffect(() => {
     let active = true;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvasRef.current) return;
     setHasError(false);
-    renderCompositionToCanvas(canvas, project, baseSize).catch(() => {
-      if (active) setHasError(true);
-    });
+    const offscreen = document.createElement('canvas');
+    renderCompositionToCanvas(offscreen, project, baseSize)
+      .then(() => {
+        if (!active || !canvasRef.current) return;
+        const target = canvasRef.current;
+        if (target.width !== offscreen.width) target.width = offscreen.width;
+        if (target.height !== offscreen.height) target.height = offscreen.height;
+        target.getContext('2d')?.drawImage(offscreen, 0, 0);
+      })
+      .catch(() => {
+        if (active) setHasError(true);
+      });
     return () => {
       active = false;
     };

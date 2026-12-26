@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface FlowerSpec {
   id: string;
   art: string;

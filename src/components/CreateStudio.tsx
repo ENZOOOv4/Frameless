@@ -76,8 +76,21 @@ function PresetThumb({
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (!ref.current) return;
-    renderPresetPreviewToCanvas(ref.current, src, presetId, 160).catch(() => {});
+    let cancelled = false;
+    const target = ref.current;
+    if (!target) return;
+    const offscreen = document.createElement('canvas');
+    renderPresetPreviewToCanvas(offscreen, src, presetId, 160)
+      .then(() => {
+        if (cancelled || !ref.current) return;
+        ref.current.width = offscreen.width;
+        ref.current.height = offscreen.height;
+        ref.current.getContext('2d')?.drawImage(offscreen, 0, 0);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [src, presetId]);
 
   return (
@@ -129,12 +142,13 @@ function SliderRow({
   onChange: (v: number) => void;
   onCommit?: () => void;
 }) {
+  const safeVal = Number.isFinite(value) ? value : 0;
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs">
         <span className="text-zinc-300 font-medium">{label}</span>
         <span className="font-mono text-zinc-400">
-          {value > 0 && min < 0 ? `+${value}` : value}
+          {safeVal > 0 && min < 0 ? `+${safeVal}` : safeVal}
           {unit}
         </span>
       </div>
@@ -143,7 +157,7 @@ function SliderRow({
         min={min}
         max={max}
         step={step}
-        value={value}
+        value={safeVal}
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerUp={onCommit}
         onKeyUp={onCommit}
@@ -220,18 +234,42 @@ export function CreateStudio({
     setHasUnsaved(Boolean(initialPreset));
   }, [initialProject.id, initialPreset]);
 
-  // Live canvas rendering
+  // Live canvas rendering with offscreen atomic blit to prevent slider flicker/races
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    renderCompositionToCanvas(canvas, draft, 900).catch(() => {});
+    let cancelled = false;
+    if (!canvasRef.current) return;
+    const offscreen = document.createElement('canvas');
+    renderCompositionToCanvas(offscreen, draft, 900)
+      .then(() => {
+        if (cancelled || !canvasRef.current) return;
+        const target = canvasRef.current;
+        if (target.width !== offscreen.width) target.width = offscreen.width;
+        if (target.height !== offscreen.height) target.height = offscreen.height;
+        target.getContext('2d')?.drawImage(offscreen, 0, 0);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [draft]);
 
   useEffect(() => {
     if (!compareMode) return;
-    const canvas = originalCanvasRef.current;
-    if (!canvas) return;
-    renderCompositionToCanvas(canvas, draft, 900, { ignoreEdits: true }).catch(() => {});
+    let cancelled = false;
+    if (!originalCanvasRef.current) return;
+    const offscreen = document.createElement('canvas');
+    renderCompositionToCanvas(offscreen, draft, 900, { ignoreEdits: true })
+      .then(() => {
+        if (cancelled || !originalCanvasRef.current) return;
+        const target = originalCanvasRef.current;
+        if (target.width !== offscreen.width) target.width = offscreen.width;
+        if (target.height !== offscreen.height) target.height = offscreen.height;
+        target.getContext('2d')?.drawImage(offscreen, 0, 0);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [compareMode, draft]);
 
   const commitSnapshot = (next: PhotoProject) => {
@@ -346,18 +384,27 @@ export function CreateStudio({
     dragStateRef.current = null;
   };
 
-  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const delta = -e.deltaY * 0.001;
-    updateDraftLive((prev) => {
-      const key = activeLayer === 'rear' ? 'rearTransform' : 'frontTransform';
-      const nextScale = Math.max(0.7, Math.min(3, prev[key].scale + delta));
-      return {
-        ...prev,
-        [key]: { ...prev[key], scale: Number(nextScale.toFixed(2)) },
-      };
-    });
-  };
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = -e.deltaY * 0.001;
+      setDraft((prev) => {
+        const key = activeLayer === 'rear' ? 'rearTransform' : 'frontTransform';
+        const nextScale = Math.max(0.7, Math.min(3, prev[key].scale + delta));
+        return {
+          ...prev,
+          [key]: { ...prev[key], scale: Number(nextScale.toFixed(2)) },
+          isEdited: true,
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      setHasUnsaved(true);
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [activeLayer]);
 
   const applyTemplate = (templateId: PhotoProject['templateId']) => {
     const def = COMPOSITION_TEMPLATES.find((t) => t.id === templateId);
@@ -648,7 +695,6 @@ export function CreateStudio({
               onPointerMove={handleCanvasPointerMove}
               onPointerUp={handleCanvasPointerUp}
               onPointerCancel={handleCanvasPointerUp}
-              onWheel={handleCanvasWheel}
               className={`max-w-full max-h-[58vh] lg:max-h-[calc(100vh-12rem)] w-auto h-auto rounded-xl shadow-2xl border border-zinc-800 touch-none ${
                 compareMode ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
               }`}

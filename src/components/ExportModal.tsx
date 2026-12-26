@@ -36,7 +36,20 @@ export function ExportModal({ project, settings, onClose, onNotify }: ExportModa
       .replace(/^-|-$/g, '') || 'frameless-memory';
 
   const exportSourceUrl = async (src: string, filename: string) => {
+    if (src.startsWith('data:')) {
+      const [header, b64] = src.split(',');
+      const mimeMatch = /data:([^;]+);/.exec(header);
+      const mime = mimeMatch?.[1] || 'image/jpeg';
+      const binary = atob(b64 || '');
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      downloadBlob(new Blob([bytes], { type: mime }), filename);
+      return;
+    }
     const res = await fetch(src);
+    if (!res.ok) throw new Error('Could not read original image for export.');
     const blob = await res.blob();
     downloadBlob(blob, filename);
   };

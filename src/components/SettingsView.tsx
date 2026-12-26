@@ -105,8 +105,10 @@ export function SettingsView({
     const a = document.createElement('a');
     a.href = url;
     a.download = `frameless-metadata-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
     onNotify('success', 'Exported local metadata backup.');
   };
 
