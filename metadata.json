@@ -1,0 +1,6 @@
+{
+  "name": "Frameback",
+  "description": "Dual-perspective context selfie camera, real-time compositor, non-destructive photo editing studio, and local-first memory gallery.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

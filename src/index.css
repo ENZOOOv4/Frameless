@@ -1,0 +1,330 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    background-color: #08080b;
+    color: #f4f4f5;
+  }
+
+  body {
+    background-color: #08080b;
+    color: #f4f4f5;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+  }
+}
+
+/* ============================================================
+   OPAQUE GLASSMORPHISM BUTTON & SURFACE SYSTEM
+   Visibly opaque frosted glass with crisp borders, inner specular
+   highlights, realistic depth shadows, and graceful blur fallback.
+   ============================================================ */
+.glass-surface {
+  background: linear-gradient(
+    145deg,
+    rgba(36, 36, 46, 0.84) 0%,
+    rgba(19, 19, 26, 0.88) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 28px rgba(0, 0, 0, 0.42);
+}
+
+@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+  .glass-surface {
+    background: linear-gradient(
+      145deg,
+      rgba(42, 42, 54, 0.68) 0%,
+      rgba(18, 18, 24, 0.74) 100%
+    );
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+}
+
+.glass-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  ), rgba(24, 24, 31, 0.82);
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.36);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+              background 160ms ease,
+              border-color 160ms ease,
+              box-shadow 160ms ease;
+}
+
+@supports (backdrop-filter: blur(14px)) or (-webkit-backdrop-filter: blur(14px)) {
+  .glass-btn {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.08) 100%
+    ), rgba(20, 20, 27, 0.62);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+}
+
+.glass-btn:hover:not(:disabled) {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.12) 100%
+  ), rgba(32, 32, 42, 0.72);
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.glass-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.glass-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.glass-btn-primary {
+  background: linear-gradient(
+    135deg,
+    rgba(236, 72, 153, 0.92) 0%,
+    rgba(139, 92, 246, 0.92) 52%,
+    rgba(6, 182, 212, 0.92) 100%
+  );
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 10px 28px rgba(139, 92, 246, 0.34),
+    0 2px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+              filter 160ms ease,
+              box-shadow 160ms ease;
+}
+
+.glass-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    0 12px 32px rgba(236, 72, 153, 0.36),
+    0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.glass-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.glass-btn-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(232, 232, 240, 0.92) 100%
+  );
+  color: #09090b;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 6px 20px rgba(0, 0, 0, 0.4);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-btn-active:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.glass-btn-danger {
+  background: linear-gradient(
+    180deg,
+    rgba(244, 63, 94, 0.28) 0%,
+    rgba(190, 18, 60, 0.22) 100%
+  ), rgba(30, 12, 18, 0.72);
+  color: #fecdd3;
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 18px rgba(0, 0, 0, 0.36);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background 160ms ease;
+}
+
+.glass-btn-danger:hover:not(:disabled) {
+  background: linear-gradient(
+    180deg,
+    rgba(244, 63, 94, 0.42) 0%,
+    rgba(190, 18, 60, 0.34) 100%
+  ), rgba(40, 14, 22, 0.8);
+}
+
+.glass-btn-danger:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Light-mode readable fallback for Settings / Gallery when light theme chosen */
+html:not(.dark) .glass-btn-light {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(244, 244, 248, 0.88) 100%
+  );
+  color: #18181b;
+  border: 1px solid rgba(24, 24, 27, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* ============================================================
+   MULTICOLOUR ANIMATED ASCII FLOWER KEYFRAMES (GPU compositor only)
+   ============================================================ */
+@keyframes flowerFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.04);
+  }
+}
+
+@keyframes flowerBloom {
+  0%, 100% {
+    transform: scale(0.94) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.06) rotate(8deg);
+    opacity: 1;
+  }
+}
+
+@keyframes flowerSpinSlow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes flowerHue {
+  0%, 100% {
+    filter: hue-rotate(0deg) saturate(1.15);
+  }
+  50% {
+    filter: hue-rotate(28deg) saturate(1.3);
+  }
+}
+
+.ascii-flower-float {
+  animation: flowerFloat 7.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ascii-flower-bloom {
+  animation: flowerBloom 6.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ascii-flower-spin {
+  animation: flowerSpinSlow 36s linear infinite;
+  will-change: transform;
+}
+
+.ascii-flower-hue {
+  animation: flowerHue 11s ease-in-out infinite;
+  will-change: filter;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-flower-float,
+  .ascii-flower-bloom,
+  .ascii-flower-spin,
+  .ascii-flower-hue {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Custom studio range slider */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.22);
+  outline: none;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+  border: 2px solid #09090b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  background: #fafafa;
+  border: 2px solid #09090b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+}
